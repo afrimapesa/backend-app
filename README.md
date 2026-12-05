@@ -64,6 +64,20 @@ including the other African currencies. Run one by hand:
 python manage.py shell -c "from apps.ingestion.tasks import run_adapter; print(run_adapter('openexchangerates'))"
 ```
 
+## "Around the web" headlines
+
+`apps/insights/headlines.py` collects other publishers' headlines (title, source, link;
+never the story text) from NewsAPI.org every `NEWS_REFRESH_MINUTES` (default 60) when
+`NEWS_API_KEY` is set. They appear in `headlines` on `/v1/insights/front/` (newest first,
+at most two per publisher) and can be hidden in Django admin, **Headlines**.
+
+NewsAPI's free Developer plan is for local development only: its terms forbid staging and
+production use. Use it locally; on the server, only with a paid plan. Run it by hand:
+
+```bash
+python manage.py shell -c "from apps.ingestion.tasks import run_adapter; print(run_adapter('newsapi'))"
+```
+
 ## Historical FX rates
 
 Load past mid-market rates (for the trend chart) from a CSV or Excel file:

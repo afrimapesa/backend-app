@@ -14,11 +14,9 @@ the request but never written to logs, errors or ingestion_runs.
 
 from __future__ import annotations
 
-import json
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
+import urllib.request  # noqa: F401  (tests patch feeds.urllib.request)
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -26,56 +24,14 @@ from typing import Any, ClassVar
 
 from django.conf import settings
 
-from apps.ingestion.base import TransientError
+from apps.ingestion.http import FeedError, get_json
 from apps.ingestion.registry import register
 from apps.reference.models import Currency
 
 from .ingestion import FxRateAdapter, RateRecord
 from .models import FxMidRate
 
-TIMEOUT = 20  # seconds
-USER_AGENT = "AFRIMAPESA-ingestion/1.0"
-
-
-class FeedError(Exception):
-    """A non-retryable feed failure (bad key, plan limit, unexpected payload)."""
-
-
-def get_json(url: str) -> Any:
-    """GET a JSON document. Network errors, 429 and 5xx are transient; other errors are not.
-
-    Messages never include the URL, because it carries the API key.
-    """
-    # Feed URLs are fixed https:// constants in this module, never user input.
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310
-            return json.load(response)
-    except urllib.error.HTTPError as exc:
-        detail = _error_detail(exc)
-        if exc.code == 429 or exc.code >= 500:
-            raise TransientError(f"HTTP {exc.code}{detail}") from None
-        raise FeedError(f"HTTP {exc.code}{detail}") from None
-    except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-        reason = getattr(exc, "reason", exc)
-        raise TransientError(f"Network error: {reason}") from None
-    except json.JSONDecodeError:
-        raise FeedError("Response was not JSON") from None
-
-
-def _error_detail(exc: urllib.error.HTTPError) -> str:
-    """The feed's own error message, if it sent one (these never echo the key)."""
-    try:
-        body = json.load(exc)
-    except Exception:  # noqa: BLE001 - best effort only
-        return ""
-    for field in ("description", "message", "error-type", "error"):
-        value = body.get(field) if isinstance(body, dict) else None
-        if isinstance(value, str) and value:
-            return f": {value[:200]}"
-        if isinstance(value, dict) and value.get("message"):
-            return f": {str(value['message'])[:200]}"
-    return ""
+__all__ = ["FeedError", "get_json"]
 
 
 def to_decimal(value: Any) -> Decimal | None:

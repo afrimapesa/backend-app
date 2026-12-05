@@ -135,6 +135,26 @@ _FX_FEEDS = {
     "exchangerate_api": EXCHANGE_RATE_API_KEY,
     "currencyfreaks": CURRENCY_FREAKS_API_KEY,
 }
+# Sample (placeholder) articles from `seed_sample_articles` stay hidden unless this is on;
+# turn it on locally to see the full news layout before real articles are written.
+INSIGHTS_SHOW_SAMPLE = env.bool("INSIGHTS_SHOW_SAMPLE", default=False)
+
+# --- "Around the web" headlines (apps.insights.headlines) ------------------------------
+# NewsAPI.org's free Developer plan is for development only: its terms forbid staging and
+# production use. Set NEWS_API_KEY locally; on a server only with a paid plan.
+NEWS_API_KEY = env("NEWS_API_KEY", default="")
+NEWS_API_QUERY = env(
+    "NEWS_API_QUERY",
+    default=(
+        'naira OR cedi OR "Kenyan shilling" OR "Tanzanian shilling" OR "Egyptian pound" '
+        'OR "South African rand" OR "Central Bank of Nigeria" OR "Central Bank of Kenya" '
+        'OR "South African Reserve Bank" OR "Bank of Ghana" OR "Central Bank of Egypt" '
+        'OR "Bank of Tanzania" OR (Africa AND (remittances OR Eurobond OR "treasury bills"))'
+    ),
+)
+# Free plan: 100 requests a day, so hourly (24 a day) leaves room for manual runs.
+NEWS_REFRESH_MINUTES = env.int("NEWS_REFRESH_MINUTES", default=60)
+
 CELERY_BEAT_SCHEDULE: dict = {
     f"fx-{source}": {
         "task": "ingestion.run_adapter",
@@ -144,6 +164,12 @@ CELERY_BEAT_SCHEDULE: dict = {
     for source, key in _FX_FEEDS.items()
     if key
 }
+if NEWS_API_KEY:
+    CELERY_BEAT_SCHEDULE["news-newsapi"] = {
+        "task": "ingestion.run_adapter",
+        "schedule": timedelta(minutes=NEWS_REFRESH_MINUTES),
+        "args": ("newsapi",),
+    }
 
 LOGGING = {
     "version": 1,

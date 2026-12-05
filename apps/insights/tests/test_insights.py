@@ -166,7 +166,8 @@ def test_article_detail_hides_drafts(client):
     assert client.get(reverse("insights-article", args=["hidden"])).status_code == 404
 
 
-def test_seed_sample_articles_replaces_previous_set():
+def test_seed_sample_articles_replaces_previous_set(settings):
+    settings.INSIGHTS_SHOW_SAMPLE = True
     out = StringIO()
     call_command("seed_sample_articles", stdout=out)
     call_command("seed_sample_articles", stdout=out)
@@ -183,3 +184,17 @@ def test_seed_sample_articles_replaces_previous_set():
 
     call_command("seed_sample_articles", "--clear", stdout=out)
     assert not Article.objects.filter(sample=True).exists()
+
+
+def test_sample_articles_are_hidden_unless_enabled(client, settings):
+    real = make("real-story")
+    make("placeholder", sample=True)
+    assert list(Article.objects.live()) == [real]
+    assert client.get(reverse("insights-article", args=["placeholder"])).status_code == 404
+    front.invalidate()
+    body = client.get(reverse("insights-front")).json()
+    assert body["lead"]["slug"] == "real-story"
+    assert body["sample"] is False
+
+    settings.INSIGHTS_SHOW_SAMPLE = True
+    assert {a.slug for a in Article.objects.live()} == {"real-story", "placeholder"}

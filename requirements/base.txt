@@ -4,6 +4,9 @@ django-environ>=0.12
 psycopg[binary]>=3.2
 redis>=5.2
 celery>=5.5
+# kombu's Redis transport imports `packaging` but doesn't declare it; without it the
+# Celery worker and beat crash on start in the production image (dev deps hide this).
+packaging>=24.0
 drf-spectacular>=0.28
 django-cors-headers>=4.7
 openpyxl>=3.1

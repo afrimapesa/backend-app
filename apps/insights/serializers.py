@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Advertisement, Article, Author
+from .models import Advertisement, Article, Author, Headline
 
 
 class AuthorSerializer(serializers.ModelSerializer):
@@ -55,3 +55,11 @@ class AdvertisementSerializer(serializers.ModelSerializer):
     class Meta:
         model = Advertisement
         fields = ["advertiser", "placement", "image_url", "click_url", "alt_text"]
+
+
+class HeadlineSerializer(serializers.ModelSerializer):
+    """A link to another publisher's story ("Around the web")."""
+
+    class Meta:
+        model = Headline
+        fields = ["title", "description", "source_name", "url", "image_url", "published_at"]

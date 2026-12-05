@@ -3,12 +3,14 @@
 Articles are written and published from the Django admin. Wire stories from Reuters or
 Bloomberg would need a licence (development plan D05), so nothing here is syndicated.
 Advertisements are separate records shown in labelled slots; they never touch rankings.
+Headlines are links to other publishers' stories (headline, source, link; never the text).
 """
 
 from __future__ import annotations
 
 import math
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -30,8 +32,12 @@ class Author(models.Model):
 
 class ArticleQuerySet(models.QuerySet):
     def live(self, now=None) -> ArticleQuerySet:
-        """Published and not scheduled for later."""
-        return self.filter(status=Article.Status.PUBLISHED, published_at__lte=now or timezone.now())
+        """Published and not scheduled for later. Sample (placeholder) articles are left out
+        unless INSIGHTS_SHOW_SAMPLE is on, so the site only ever shows real stories."""
+        qs = self.filter(status=Article.Status.PUBLISHED, published_at__lte=now or timezone.now())
+        if not settings.INSIGHTS_SHOW_SAMPLE:
+            qs = qs.exclude(sample=True)
+        return qs
 
 
 class Article(models.Model):
@@ -132,3 +138,43 @@ class Advertisement(models.Model):
 
     def __str__(self) -> str:
         return f"{self.advertiser}: {self.name}"
+
+
+class HeadlineQuerySet(models.QuerySet):
+    def visible(self) -> HeadlineQuerySet:
+        return self.filter(is_hidden=False)
+
+
+class Headline(models.Model):
+    """A link to another publisher's story, collected by a news feed adapter.
+
+    Only the headline, a short description, the source name and the link are kept; the
+    story itself stays on the publisher's site. Editors can hide any headline in admin.
+    """
+
+    url = models.URLField(max_length=1000, unique=True)
+    title = models.CharField(max_length=300)
+    description = models.CharField(max_length=500, blank=True)
+    source_name = models.CharField(max_length=120, help_text='Publisher, e.g. "BusinessDay"')
+    image_url = models.URLField(max_length=1000, blank=True)
+    published_at = models.DateTimeField(db_index=True)
+    feed = models.CharField(max_length=32, help_text="Adapter that collected it, e.g. newsapi.")
+    is_hidden = models.BooleanField(
+        default=False, help_text="Hide from the site (off-topic or unsuitable)."
+    )
+    ingestion_run = models.ForeignKey(
+        "ingestion.IngestionRun",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = HeadlineQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-published_at"]
+
+    def __str__(self) -> str:
+        return f"{self.source_name}: {self.title}"

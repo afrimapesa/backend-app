@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from . import front
 from .models import Article
-from .serializers import ArticleCardSerializer, ArticleDetailSerializer
+from .serializers import ArticleCardSerializer, ArticleDetailSerializer, HeadlineSerializer
 
 RELATED_COUNT = 4
 
@@ -30,6 +30,7 @@ class FrontPageView(APIView):
                 "commentary": ArticleCardSerializer(many=True),
                 "explainers": ArticleCardSerializer(many=True),
                 "ads": serializers.DictField(),
+                "headlines": HeadlineSerializer(many=True),
             },
         )
     )

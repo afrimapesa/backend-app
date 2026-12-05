@@ -21,6 +21,8 @@ x-django-env: &django-env
   CURRENCY_FREAKS_BASE: ${CURRENCY_FREAKS_BASE:-GBP}
   FX_REFRESH_MINUTES: ${FX_REFRESH_MINUTES:-60}
   FX_MID_MAX_AGE_MINUTES: ${FX_MID_MAX_AGE_MINUTES:-30}
+  # Paid NewsAPI plan only (the free plan forbids production use).
+  NEWS_API_KEY: ${NEWS_API_KEY:-}
 
 services:
   db:

@@ -7,4 +7,4 @@ class InsightsConfig(AppConfig):
     verbose_name = "News & insights"
 
     def ready(self) -> None:
-        from . import signals  # noqa: F401  (connects front-page cache invalidation)
+        from . import headlines, signals  # noqa: F401  (feed adapter; cache invalidation)

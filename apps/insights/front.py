@@ -11,8 +11,8 @@ from datetime import datetime
 
 from django.core.cache import cache
 
-from .models import Advertisement, Article
-from .serializers import AdvertisementSerializer, ArticleCardSerializer
+from .models import Advertisement, Article, Headline
+from .serializers import AdvertisementSerializer, ArticleCardSerializer, HeadlineSerializer
 
 CACHE_KEY = "insights:front:v1"
 CACHE_TTL = 60
@@ -23,6 +23,9 @@ LATEST_COUNT = 15
 SECTION_COUNT = 4
 COMMENTARY_COUNT = 4
 EXPLAINER_COUNT = 5
+HEADLINE_COUNT = 12
+HEADLINES_PER_SOURCE = 2  # so one busy outlet can't fill the list
+HEADLINE_POOL = 100
 
 
 def invalidate() -> None:
@@ -77,4 +80,20 @@ def build(*, now: datetime) -> dict:
             [a for a in articles if a.kind == Article.Kind.EXPLAINER], EXPLAINER_COUNT
         ),
         "ads": ads,
+        # Other publishers' stories, newest first (links out; see models.Headline).
+        "headlines": [dict(HeadlineSerializer(h).data) for h in _headlines()],
     }
+
+
+def _headlines() -> list[Headline]:
+    """Newest visible headlines, at most HEADLINES_PER_SOURCE from any one publisher."""
+    chosen: list[Headline] = []
+    per_source: dict[str, int] = {}
+    for h in Headline.objects.visible()[:HEADLINE_POOL]:
+        if per_source.get(h.source_name, 0) >= HEADLINES_PER_SOURCE:
+            continue
+        per_source[h.source_name] = per_source.get(h.source_name, 0) + 1
+        chosen.append(h)
+        if len(chosen) == HEADLINE_COUNT:
+            break
+    return chosen

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Advertisement, Article, Author
+from .models import Advertisement, Article, Author, Headline
 
 
 @admin.register(Author)
@@ -33,3 +33,28 @@ class AdvertisementAdmin(admin.ModelAdmin):
     list_display = ["name", "advertiser", "placement", "starts_at", "ends_at", "is_active"]
     list_filter = ["placement", "is_active"]
     search_fields = ["name", "advertiser"]
+
+
+@admin.register(Headline)
+class HeadlineAdmin(admin.ModelAdmin):
+    """Collected links to other publishers' stories. Tick Hidden to take one off the site."""
+
+    list_display = ["title", "source_name", "published_at", "is_hidden", "feed"]
+    list_filter = ["is_hidden", "feed", "source_name"]
+    list_editable = ["is_hidden"]
+    search_fields = ["title", "source_name", "url"]
+    date_hierarchy = "published_at"
+    readonly_fields = [
+        "url",
+        "title",
+        "description",
+        "source_name",
+        "image_url",
+        "published_at",
+        "feed",
+        "ingestion_run",
+        "created_at",
+    ]
+
+    def has_add_permission(self, request) -> bool:
+        return False  # headlines come from the feeds only
