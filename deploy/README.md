@@ -135,7 +135,7 @@ only when its key is in `.env.prod`:
 |---|---|---|
 | Open Exchange Rates | `OPEN_EXCHANGE_RATES_APP_ID` | USD pairs, and the USD legs of every cross rate (enough on its own) |
 | ExchangeRate-API | `EXCHANGE_RATE_API_KEY` | EUR pairs (EUR/NGN, ...) |
-| CurrencyFreaks | `CURRENCY_FREAKS_API_KEY` | GBP pairs (GBP/NGN, ...); a GBP base needs a paid plan |
+| CurrencyFreaks | `CURRENCY_FREAKS_API_KEY` | GBP pairs (GBP/NGN, ...), computed from its free-plan USD rates: (USD/NGN) / (USD/GBP) |
 
 Every other pair, including CAD (Canada), is a cross rate through USD:
 CAD/NGN = 1/(USD/CAD) x (USD/NGN). EUR and GBP pairs also fall back to the USD cross rate

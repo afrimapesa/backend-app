@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.fx import feeds
 from apps.fx.models import FxMidRate
+from apps.fx.services import latest_mid_rate
 from apps.ingestion.base import TransientError
 from apps.ingestion.models import IngestionRun
 from apps.ingestion.registry import registered_sources
@@ -97,25 +98,51 @@ def test_exchangerate_api_error_result_fails_the_run(keys, served):
     assert KEY not in result.error
 
 
-def test_currencyfreaks_parses_string_rates_and_date(keys, served):
+def test_currencyfreaks_stores_gbp_pairs_from_its_usd_rates(keys, served):
     stamp = (timezone.now() - timedelta(minutes=5)).replace(second=0, microsecond=0)
-    served(
+    calls = served(
         {
             "date": stamp.strftime("%Y-%m-%d %H:%M:%S+00"),
-            "base": "GBP",
-            "rates": {"NGN": "1934.12", "GHS": "19.6"},
+            "base": "USD",
+            "rates": {"GBP": "0.75", "NGN": "1450.5", "KES": "129.9", "XYZ": "3"},
         }
     )
     assert run(feeds.CurrencyFreaks).status == IngestionRun.Status.SUCCESS
-    row = FxMidRate.objects.get(source="currencyfreaks", quote_id="NGN")
-    assert (row.base_id, row.rate, row.observed_at) == ("GBP", D("1934.12"), stamp)
+    assert "base=" not in calls[0] and "symbols=" not in calls[0]  # free plan: USD default
+    rows = {r.quote_id: r for r in FxMidRate.objects.filter(source="currencyfreaks")}
+    assert {r.base_id for r in rows.values()} == {"GBP"}
+    assert set(rows) == {"USD", "NGN", "KES"}  # unknown codes ignored, no GBP/GBP
+    # GBP/NGN = (USD/NGN) / (USD/GBP); GBP/USD = 1 / (USD/GBP)
+    assert rows["NGN"].rate == D("1934.0000000000")
+    assert rows["KES"].rate == D("173.2000000000")
+    assert rows["USD"].rate == D("1.3333333333")
+    assert rows["NGN"].observed_at == stamp
 
 
-def test_wrong_base_fails_the_run(keys, served):
+def test_gbp_pairs_then_come_from_currencyfreaks(keys, served):
+    served(
+        {
+            "date": timezone.now().strftime("%Y-%m-%d %H:%M:%S+00"),
+            "base": "USD",
+            "rates": {"GBP": "0.75", "NGN": "1450.5"},
+        }
+    )
+    run(feeds.CurrencyFreaks)
+    assert latest_mid_rate("GBP", "NGN", at=timezone.now()) == D("1934")
+
+
+def test_currencyfreaks_needs_usd_gbp(keys, served):
     served({"date": "2026-11-25 12:00:00+00", "base": "USD", "rates": {"NGN": "1"}})
     result = run(feeds.CurrencyFreaks)
     assert result.status == IngestionRun.Status.FAILED
-    assert "Expected base GBP" in result.error
+    assert "USD/GBP" in result.error
+
+
+def test_wrong_base_fails_the_run(keys, served):
+    served({"date": "2026-11-25 12:00:00+00", "base": "EUR", "rates": {"GBP": "1"}})
+    result = run(feeds.CurrencyFreaks)
+    assert result.status == IngestionRun.Status.FAILED
+    assert "Expected base USD" in result.error
 
 
 def test_missing_key_fails_the_run_without_calling_out(settings, served):

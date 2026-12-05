@@ -2,7 +2,7 @@
 
 * Open Exchange Rates: USD pairs (USD/NGN, USD/CAD, ...).
 * ExchangeRate-API: EUR pairs (EUR/NGN, ...).
-* CurrencyFreaks: GBP pairs (GBP/NGN, ...). A non-USD base needs a paid CurrencyFreaks plan.
+* CurrencyFreaks: GBP pairs (GBP/NGN, ...), computed from its free-plan USD rates.
 
 Each feed fetches every currency in the reference table, so adding a currency row is all it
 takes to start collecting it. Pairs a feed doesn't return are skipped. Other pairs are
@@ -30,6 +30,8 @@ from apps.reference.models import Currency
 
 from .ingestion import FxRateAdapter, RateRecord
 from .models import FxMidRate
+
+RATE_PLACES = Decimal("0.0000000001")  # the 10 decimal places FxMidRate stores
 
 __all__ = ["FeedError", "get_json"]
 
@@ -124,30 +126,44 @@ class ExchangeRateApi(JsonFeed):
 
 @register
 class CurrencyFreaks(JsonFeed):
-    """https://currencyfreaks.com/documentation.html (a non-USD base needs a paid plan)."""
+    """https://currencyfreaks.com/documentation.html: GBP pairs, on the free plan.
+
+    The free plan only serves a USD base, so the feed fetches USD rates and stores GBP
+    pairs computed from CurrencyFreaks' own figures: GBP/xxx = (USD/xxx) / (USD/GBP),
+    and GBP/USD = 1 / (USD/GBP). Every stored row is GBP-based, source "currencyfreaks".
+    """
 
     source = "currencyfreaks"
     fx_source = FxMidRate.Source.CURRENCY_FREAKS
     key_setting = "CURRENCY_FREAKS_API_KEY"
     url = "https://api.currencyfreaks.com/v2.0/rates/latest"
+    fetched_base = "USD"
 
     @property
     def base(self) -> str:
         return "GBP"
 
     def fetch(self) -> dict[str, Any]:
-        query = urllib.parse.urlencode(
-            {"apikey": self.key, "base": self.base, "symbols": ",".join(self.wanted())}
-        )
-        return get_json(f"{self.url}?{query}")
+        # No base or symbols: the free plan's default (USD, all currencies).
+        return get_json(f"{self.url}?{urllib.parse.urlencode({'apikey': self.key})}")
 
     def normalize(self, raw: dict[str, Any]) -> Sequence[RateRecord]:
         if raw.get("success") is False or "error" in raw:
             raise FeedError(str(raw.get("error") or raw.get("message"))[:200])
         base = raw.get("base")
-        if base != self.base:
-            raise FeedError(f"Expected base {self.base}, got {base}")
-        return self.records(base, parse_freaks_date(str(raw["date"])), raw.get("rates") or {})
+        if base != self.fetched_base:
+            raise FeedError(f"Expected base {self.fetched_base}, got {base}")
+        usd_to = raw.get("rates") or {}
+        usd_gbp = to_decimal(usd_to.get(self.base))
+        if usd_gbp is None or usd_gbp <= 0:
+            raise FeedError(f"No usable USD/{self.base} rate in the response")
+        gbp_to: dict[str, Decimal] = {self.fetched_base: Decimal(1) / usd_gbp}
+        for code, value in usd_to.items():
+            rate = to_decimal(value)
+            if rate is not None and rate > 0 and code != self.base:
+                gbp_to[code] = rate / usd_gbp
+        rates = {code: rate.quantize(RATE_PLACES) for code, rate in gbp_to.items()}
+        return self.records(self.base, parse_freaks_date(str(raw["date"])), rates)
 
 
 def parse_freaks_date(value: str) -> datetime:
