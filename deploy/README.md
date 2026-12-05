@@ -163,6 +163,25 @@ Check it worked in Django admin, **Ingestion runs** (one row per feed run, with 
 $C logs --tail=50 worker
 ```
 
+## Live provider quotes (Wise)
+
+Wise's prices come from Wise's public quote API (no key, on by default). The `beat`
+container runs it every `WISE_REFRESH_MINUTES` (5). Each run quotes every Wise route at 200
+and 2,000 in the sending currency (bank-transfer pay-in) and stores the rate, flat fee, %
+fee and delivery estimate. Once Wise has real quotes, the sampler stops writing sample
+Wise quotes and the compare page shows the real ones. All other providers stay sample
+data until their adapters exist.
+
+Each quote is checked against the live mid-market rate, so this needs the FX feed above.
+Routes Wise has switched off (Ghana at the moment) are skipped and listed under
+"unavailable" in the run's details. To run it once by hand:
+
+```bash
+$C exec api python manage.py shell -c "from apps.ingestion.tasks import run_adapter; print(run_adapter('wise'))"
+```
+
+To switch it off, set `WISE_QUOTES_ENABLED=false` in `.env.prod` and run `$C up -d`.
+
 ## Useful commands
 
 ```bash

@@ -24,8 +24,21 @@ class FeedError(Exception):
 
 def get_json(url: str, *, headers: dict[str, str] | None = None) -> Any:
     """GET a JSON document from a fixed https:// feed URL."""
+    return _request(url, headers=headers)
+
+
+def post_json(url: str, body: Any, *, headers: dict[str, str] | None = None) -> Any:
+    """POST a JSON body to a fixed https:// API URL and return the JSON response."""
+    return _request(
+        url,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", **(headers or {})},
+    )
+
+
+def _request(url: str, *, data: bytes | None = None, headers: dict[str, str] | None) -> Any:
     request = urllib.request.Request(  # noqa: S310 - feed URLs are constants, not user input
-        url, headers={"User-Agent": USER_AGENT, **(headers or {})}
+        url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})}
     )
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310

@@ -155,6 +155,10 @@ NEWS_API_QUERY = env(
 # Free plan: 100 requests a day, so hourly (24 a day) leaves room for manual runs.
 NEWS_REFRESH_MINUTES = env.int("NEWS_REFRESH_MINUTES", default=60)
 
+# Provider quotes. Wise's public quote API needs no key: 2 requests per corridor per run.
+WISE_QUOTES_ENABLED = env.bool("WISE_QUOTES_ENABLED", default=True)
+WISE_REFRESH_MINUTES = env.int("WISE_REFRESH_MINUTES", default=5)
+
 CELERY_BEAT_SCHEDULE: dict = {
     f"fx-{source}": {
         "task": "ingestion.run_adapter",
@@ -164,6 +168,12 @@ CELERY_BEAT_SCHEDULE: dict = {
     for source, key in _FX_FEEDS.items()
     if key
 }
+if WISE_QUOTES_ENABLED:
+    CELERY_BEAT_SCHEDULE["quotes-wise"] = {
+        "task": "ingestion.run_adapter",
+        "schedule": timedelta(minutes=WISE_REFRESH_MINUTES),
+        "args": ("wise",),
+    }
 if NEWS_API_KEY:
     CELERY_BEAT_SCHEDULE["news-newsapi"] = {
         "task": "ingestion.run_adapter",

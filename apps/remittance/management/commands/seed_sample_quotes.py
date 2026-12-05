@@ -8,7 +8,9 @@ Once a live FX feed runs, use --quotes-only: sample provider quotes are then pri
 the live mid-market rate, and no sample rates are written (--clear-rates removes old ones).
 
 Everything written is tagged source="sample", so the API reports `sample: true` and the
-site labels it. Real ingestion data is never touched. Remove this once live feeds run.
+site labels it. Real ingestion data is never touched, and a provider with real quotes in
+the last 24 hours (e.g. Wise once its adapter runs) gets no sample quotes at all.
+Remove this once live feeds run.
 """
 
 from __future__ import annotations
@@ -181,10 +183,16 @@ class Command(BaseCommand):
         providers = Provider.objects.filter(is_active=True).prefetch_related(
             "corridors__send_currency", "corridors__receive_currency"
         )
+        live = set(
+            ProviderQuote.objects.filter(observed_at__gte=now - compare.QUOTE_LOOKBACK)
+            .exclude(source=SAMPLE)
+            .values_list("provider_id", flat=True)
+            .distinct()
+        )
         for provider in providers:
             profile = PROFILES.get(provider.slug)
-            if profile is None:
-                continue
+            if profile is None or provider.pk in live:
+                continue  # no profile, or the provider has real quotes now
             margin, flat, pct, minutes = profile
             for corridor in provider.corridors.all():
                 send, receive = corridor.send_currency_id, corridor.receive_currency_id

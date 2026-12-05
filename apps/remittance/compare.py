@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.core.cache import cache
+from django.db.models import Case, IntegerField, Value, When
 
 from apps.fx.services import MidRate, latest_mid
 from apps.reference.models import Corridor
@@ -65,6 +66,13 @@ class Comparison:
         return mid_sample or any(r.provider in self.snapshot.sample_providers for r in self.results)
 
 
+_SAMPLE_LAST = Case(
+    When(source=ProviderQuote.Source.SAMPLE, then=Value(1)),
+    default=Value(0),
+    output_field=IntegerField(),
+)
+
+
 def cache_key(corridor_id: int) -> str:
     return f"remittance:compare:v1:{corridor_id}"
 
@@ -114,7 +122,8 @@ def _build_snapshot(corridor: Corridor, *, now: datetime) -> CorridorSnapshot:
             observed_at__lte=now,
         )
         .select_related("provider")
-        .order_by("provider_id", "-observed_at")
+        # Per provider: a real quote beats any sample one, then the newest wins.
+        .order_by("provider_id", _SAMPLE_LAST, "-observed_at")
         .distinct("provider_id")
     )
     return CorridorSnapshot(
