@@ -149,6 +149,14 @@ $C up -d --build
 $C exec api python manage.py seed_sample_quotes --clear-rates
 ```
 
+To fill the rate charts with past days at once (one request per day, skipped if already
+stored; needs a plan with historical data):
+
+```bash
+$C exec api python manage.py backfill_fx_history --dry-run   # shows the days, calls nothing
+$C exec api python manage.py backfill_fx_history             # last 90 days
+```
+
 Check it worked in Django admin, **Ingestion runs** (one row per feed run, with errors), or:
 
 ```bash
