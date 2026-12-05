@@ -7,12 +7,24 @@ from apps.reference.models import Corridor, Country, Currency, Provider
 pytestmark = pytest.mark.django_db
 
 
-def test_seeds_eighteen_corridors():
-    assert Corridor.objects.count() == 18
+def test_seeds_twenty_four_corridors():
+    assert Corridor.objects.count() == 24  # US, UK, EU and Canada x 6 receiving countries
     assert set(Country.objects.filter(is_sending=True).values_list("code", flat=True)) == {
-        "US", "GB", *EURO_SENDERS,
+        "US", "GB", "CA", *EURO_SENDERS,
     }  # fmt: skip
     assert Country.objects.filter(is_receiving=True).count() == 6
+
+
+def test_canada_sends_cad_with_providers_that_serve_the_us_uk_and_eu():
+    canada = Country.objects.get(code="CA")
+    assert canada.currency_id == "CAD" and canada.corridor_country_id == "CA"
+    assert canada.outbound_corridors.count() == 6
+    wise = Provider.objects.get(slug="wise")
+    assert set(
+        wise.corridors.filter(send_country="CA").values_list("receive_country", flat=True)
+    ) == {"NG", "GH", "KE", "ZA", "EG"}  # Wise's US destinations
+    assert not Provider.objects.get(slug="chipper-cash").corridors.filter(send_country="CA")
+    assert not Provider.objects.get(slug="revolut").corridors.filter(send_country="CA")
 
 
 EURO_SENDERS = {"AT", "BE", "FI", "FR", "DE", "IE", "IT", "NL", "PT", "ES"}
@@ -42,11 +54,11 @@ def test_corridor_code():
 @pytest.mark.parametrize(
     ("slug", "expected_count"),
     [
-        ("wise", 15),  # 3 senders x 5 receivers (no TZ)
-        ("remitly", 18),
+        ("wise", 20),  # 4 senders (US, UK, EU, Canada) x 5 receivers (no TZ)
+        ("remitly", 24),
         ("chipper-cash", 8),  # US, UK x NG, GH, KE, ZA
         ("revolut", 10),  # UK, EU x 5
-        ("opay", 6),
+        ("opay", 8),  # 4 senders x NG, EG
     ],
 )
 def test_provider_corridor_coverage(slug, expected_count):
@@ -81,10 +93,10 @@ def test_currency_list_endpoint(client):
     response = client.get(reverse("currency-list"))
     assert response.status_code == 200
     # 9 launch currencies + 35 other African currencies (migration 0005)
-    assert len(response.json()) == Currency.objects.count() == 44
+    assert len(response.json()) == Currency.objects.count() == 45
 
 
-@pytest.mark.parametrize(("role", "expected"), [("sending", 12), ("receiving", 6), (None, 19)])
+@pytest.mark.parametrize(("role", "expected"), [("sending", 13), ("receiving", 6), (None, 20)])
 def test_country_list_role_filter(client, role, expected):
     params = {"role": role} if role else {}
     response = client.get(reverse("country-list"), params)

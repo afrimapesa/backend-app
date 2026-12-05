@@ -12,7 +12,7 @@ from pathlib import Path
 
 from django.db import connection
 
-from .services import PIVOT
+from .services import PIVOT, direct_sources
 
 # --- reading history -------------------------------------------------------------------
 
@@ -21,7 +21,8 @@ _DAILY_SQL = """
            last(rate, observed_at) AS rate,
            bool_or(source = 'sample') AS sample
     FROM fx_mid_rates
-    WHERE base_id = %s AND quote_id = %s AND observed_at >= %s AND observed_at < %s
+    WHERE base_id = %s AND quote_id = %s AND source = ANY(%s)
+      AND observed_at >= %s AND observed_at < %s
     GROUP BY day
     ORDER BY day
 """
@@ -30,41 +31,53 @@ _DAILY_SQL = """
 @dataclass(frozen=True)
 class DailySeries:
     points: list[tuple[date, Decimal]]
-    derived: bool  # True when computed as a cross rate through USD
+    derived: bool  # True when any day is a cross rate through USD
     sample: bool = False  # any day includes preview sample data
 
 
 def daily_history(base: str, quote: str, *, days: int, today: date) -> DailySeries:
     """Last observed rate per UTC day for 1 ``base`` in ``quote``, oldest first.
 
-    Falls back to a USD cross rate (USD/quote / USD/base) on days where both legs exist.
+    Same rules as :func:`apps.fx.services.latest_mid`: a USD, EUR or GBP base uses its own
+    feed's rows; any other day (and any other base) is the USD cross rate
+    (USD/quote / USD/base) where both legs exist.
     """
     start = datetime.combine(today - timedelta(days=days - 1), time.min, tzinfo=UTC)
     end = datetime.combine(today + timedelta(days=1), time.min, tzinfo=UTC)
 
-    direct = _daily(base, quote, start, end)
-    if direct or PIVOT in (base, quote):
-        return DailySeries(
-            points=sorted((d, r) for d, (r, _) in direct.items()),
-            derived=False,
-            sample=any(s for _, s in direct.values()),
-        )
-
-    usd_base = _daily(PIVOT, base, start, end)
-    usd_quote = _daily(PIVOT, quote, start, end)
-    shared = usd_base.keys() & usd_quote.keys()
+    if base == quote:
+        return DailySeries(points=[], derived=False)
+    sources = direct_sources(base)
+    direct = _daily(base, quote, sources, start, end) if sources is not None else {}
+    if base == PIVOT:
+        cross: dict[date, tuple[Decimal, bool]] = {}
+    else:
+        usd_base = _usd_daily(base, start, end)
+        usd_quote = _usd_daily(quote, start, end)
+        cross = {
+            d: (usd_quote[d][0] / usd_base[d][0], usd_base[d][1] or usd_quote[d][1])
+            for d in usd_base.keys() & usd_quote.keys()
+        }
+    days_ = {**cross, **direct}  # the base's own feed wins on days it has
     return DailySeries(
-        points=sorted((d, usd_quote[d][0] / usd_base[d][0]) for d in shared),
-        derived=bool(shared),
-        sample=any(usd_base[d][1] or usd_quote[d][1] for d in shared),
+        points=sorted((d, r) for d, (r, _) in days_.items()),
+        derived=any(d not in direct for d in days_),
+        sample=any(s for _, s in days_.values()),
     )
 
 
+def _usd_daily(code: str, start: datetime, end: datetime) -> dict[date, tuple[Decimal, bool]]:
+    if code == PIVOT:
+        first = start.date()
+        return {first + timedelta(days=n): (Decimal(1), False) for n in range((end - start).days)}
+    return _daily(PIVOT, code, direct_sources(PIVOT) or (), start, end)
+
+
 def _daily(
-    base: str, quote: str, start: datetime, end: datetime
+    base: str, quote: str, sources: tuple[str, ...], start: datetime, end: datetime
 ) -> dict[date, tuple[Decimal, bool]]:
     with connection.cursor() as cursor:
-        cursor.execute(_DAILY_SQL, [base, quote, start, end])
+        cursor.execute(_DAILY_SQL, [base, quote, list(sources), start, end])
         return {day.date(): (rate, sample) for day, rate, sample in cursor.fetchall()}
 
 

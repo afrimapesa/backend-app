@@ -118,13 +118,13 @@ CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
 # --- Mid-market FX feeds (strategy doc §3.1; plan T07) ------------------------------------
+# USD pairs from Open Exchange Rates, EUR pairs from ExchangeRate-API, GBP pairs from
+# CurrencyFreaks; every other pair (e.g. CAD/NGN) is a cross rate through USD.
 # Each feed runs only when its key is set. Free plans allow roughly 1,000-1,500 calls a
 # month, so the default refresh is hourly; set FX_REFRESH_MINUTES=5 on a paid plan.
 OPEN_EXCHANGE_RATES_APP_ID = env("OPEN_EXCHANGE_RATES_APP_ID", default="")
 EXCHANGE_RATE_API_KEY = env("EXCHANGE_RATE_API_KEY", default="")
-EXCHANGE_RATE_API_BASE = env("EXCHANGE_RATE_API_BASE", default="EUR")
 CURRENCY_FREAKS_API_KEY = env("CURRENCY_FREAKS_API_KEY", default="")
-CURRENCY_FREAKS_BASE = env("CURRENCY_FREAKS_BASE", default="GBP")
 FX_REFRESH_MINUTES = env.int("FX_REFRESH_MINUTES", default=60)
 # Older mid rates are not used for comparisons. Keep it above the refresh interval plus
 # the feed's own update lag (hourly free plans: 150).

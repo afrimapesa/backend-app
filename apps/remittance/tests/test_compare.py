@@ -209,8 +209,8 @@ class TestSeedSampleQuotes:
         call_command("seed_sample_quotes", stdout=StringIO())
         assert ProviderQuote.objects.exclude(source="sample").count() == 0
         assert ProviderQuote.objects.filter(source="sample").count() > 100
-        # 89 days of history + today's rate for each of 8 USD legs
-        assert FxMidRate.objects.filter(source="sample").count() == 8 * 90
+        # 89 days of history + today's rate for each of 9 USD legs
+        assert FxMidRate.objects.filter(source="sample").count() == 9 * 90
 
         corridor = Corridor.objects.select_related("send_currency", "receive_currency").get(
             send_country="GB", receive_country="NG"
@@ -222,7 +222,7 @@ class TestSeedSampleQuotes:
     def test_refresh_adds_rates_without_new_history(self):
         call_command("seed_sample_quotes", stdout=StringIO())
         call_command("seed_sample_quotes", stdout=StringIO())
-        assert FxMidRate.objects.filter(source="sample").count() == 8 * 91
+        assert FxMidRate.objects.filter(source="sample").count() == 9 * 91
 
     def test_clear_removes_only_sample_data(self, gb_ng, now):
         call_command("seed_sample_quotes", stdout=StringIO())

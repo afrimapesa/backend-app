@@ -133,9 +133,13 @@ only when its key is in `.env.prod`:
 
 | Feed | Key | Gives |
 |---|---|---|
-| Open Exchange Rates | `OPEN_EXCHANGE_RATES_APP_ID` | USD rates for every currency (enough on its own) |
-| ExchangeRate-API | `EXCHANGE_RATE_API_KEY` | direct EUR rates |
-| CurrencyFreaks | `CURRENCY_FREAKS_API_KEY` | direct GBP rates (non-USD base needs a paid plan) |
+| Open Exchange Rates | `OPEN_EXCHANGE_RATES_APP_ID` | USD pairs, and the USD legs of every cross rate (enough on its own) |
+| ExchangeRate-API | `EXCHANGE_RATE_API_KEY` | EUR pairs (EUR/NGN, ...) |
+| CurrencyFreaks | `CURRENCY_FREAKS_API_KEY` | GBP pairs (GBP/NGN, ...); a GBP base needs a paid plan |
+
+Every other pair, including CAD (Canada), is a cross rate through USD:
+CAD/NGN = 1/(USD/CAD) x (USD/NGN). EUR and GBP pairs also fall back to the USD cross rate
+while their feed has no fresh rate (no key, or the plan refuses the request).
 
 1. Add at least one key. On free plans keep `FX_REFRESH_MINUTES=60` and
    `FX_MID_MAX_AGE_MINUTES=150` (rates are hourly); on a paid plan use 5 and 30.

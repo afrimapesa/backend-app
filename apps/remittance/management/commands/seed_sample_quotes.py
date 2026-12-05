@@ -36,6 +36,7 @@ SAMPLE = "sample"
 USD_TO = {
     "GBP": Decimal("0.75"),
     "EUR": Decimal("0.86"),
+    "CAD": Decimal("1.38"),
     "NGN": Decimal("1530"),
     "GHS": Decimal("15.4"),
     "KES": Decimal("129.2"),

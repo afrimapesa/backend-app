@@ -26,8 +26,6 @@ def keys(settings):
     settings.OPEN_EXCHANGE_RATES_APP_ID = KEY
     settings.EXCHANGE_RATE_API_KEY = KEY
     settings.CURRENCY_FREAKS_API_KEY = KEY
-    settings.EXCHANGE_RATE_API_BASE = "EUR"
-    settings.CURRENCY_FREAKS_BASE = "GBP"
 
 
 @pytest.fixture

@@ -16,9 +16,7 @@ x-django-env: &django-env
   # Live mid-market FX feeds: each runs only when its key is set (see .env.prod.example).
   OPEN_EXCHANGE_RATES_APP_ID: ${OPEN_EXCHANGE_RATES_APP_ID:-}
   EXCHANGE_RATE_API_KEY: ${EXCHANGE_RATE_API_KEY:-}
-  EXCHANGE_RATE_API_BASE: ${EXCHANGE_RATE_API_BASE:-EUR}
   CURRENCY_FREAKS_API_KEY: ${CURRENCY_FREAKS_API_KEY:-}
-  CURRENCY_FREAKS_BASE: ${CURRENCY_FREAKS_BASE:-GBP}
   FX_REFRESH_MINUTES: ${FX_REFRESH_MINUTES:-60}
   FX_MID_MAX_AGE_MINUTES: ${FX_MID_MAX_AGE_MINUTES:-30}
   # Real Wise quotes from Wise's public quote API (no key needed).

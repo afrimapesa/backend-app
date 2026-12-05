@@ -1,12 +1,12 @@
 """Live mid-market FX feeds (strategy doc §3.1; plan T07).
 
-* Open Exchange Rates: USD-based rates (USD/NGN, USD/KES, ...).
-* ExchangeRate-API: EUR-based rates by default (EXCHANGE_RATE_API_BASE).
-* CurrencyFreaks: GBP-based rates by default (CURRENCY_FREAKS_BASE).
+* Open Exchange Rates: USD pairs (USD/NGN, USD/CAD, ...).
+* ExchangeRate-API: EUR pairs (EUR/NGN, ...).
+* CurrencyFreaks: GBP pairs (GBP/NGN, ...). A non-USD base needs a paid CurrencyFreaks plan.
 
 Each feed fetches every currency in the reference table, so adding a currency row is all it
 takes to start collecting it. Pairs a feed doesn't return are skipped. Other pairs are
-derived through USD at lookup time (apps.fx.services).
+derived through USD at lookup time (apps.fx.services), e.g. CAD/NGN.
 
 A feed is scheduled only when its key is set (config.settings.base). API keys are sent in
 the request but never written to logs, errors or ingestion_runs.
@@ -106,7 +106,7 @@ class ExchangeRateApi(JsonFeed):
 
     @property
     def base(self) -> str:
-        return str(settings.EXCHANGE_RATE_API_BASE).upper()
+        return "EUR"
 
     def fetch(self) -> dict[str, Any]:
         key = urllib.parse.quote(self.key, safe="")
@@ -133,7 +133,7 @@ class CurrencyFreaks(JsonFeed):
 
     @property
     def base(self) -> str:
-        return str(settings.CURRENCY_FREAKS_BASE).upper()
+        return "GBP"
 
     def fetch(self) -> dict[str, Any]:
         query = urllib.parse.urlencode(

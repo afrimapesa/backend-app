@@ -21,6 +21,7 @@ pytestmark = pytest.mark.django_db
 USD_TO = {
     "GBP": "0.75",
     "EUR": "0.86",
+    "CAD": "1.38",
     "NGN": "1450",
     "GHS": "11.8",
     "KES": "130",
@@ -100,12 +101,12 @@ def run_wise():
 def test_stores_a_quote_per_open_route(mids, wise_api):
     run = run_wise()
     assert run.status == IngestionRun.Status.SUCCESS
-    assert len(wise_api) == 27  # 12 open corridors x 2 amounts + 1 per closed one
+    assert len(wise_api) == 36  # 16 open corridors x 2 amounts + 1 per closed one
     quotes = ProviderQuote.objects.filter(provider__slug="wise", ingestion_run=run)
-    assert quotes.count() == 12  # Ghana is switched off on all three senders
+    assert quotes.count() == 16  # Ghana is switched off from all four senders
     assert not quotes.filter(corridor__receive_country="GH").exists()
     assert sorted(run.details["unavailable"]) == [
-        f"{s}->GH: Sorry, you can't make transfers to GHS" for s in ("EU", "GB", "US")
+        f"{s}->GH: Sorry, you can't make transfers to GHS" for s in ("CA", "EU", "GB", "US")
     ]
     assert {q.source for q in quotes} == {ProviderQuote.Source.ADAPTER}
 
@@ -167,7 +168,7 @@ def test_route_errors_are_skipped_not_fatal(mids, monkeypatch):
 
     monkeypatch.setattr(wise, "post_json", flaky)
     run = run_wise()
-    assert run.records_stored == 9
+    assert run.records_stored == 12
     assert "US->EG: HTTP 422: unsupported route" in run.details["unavailable"]
 
 
@@ -206,7 +207,7 @@ def test_quote_far_from_mid_market_is_rejected(mids, monkeypatch):
     monkeypatch.setattr(wise, "post_json", off)
     run = run_wise()
     assert run.status == IngestionRun.Status.PARTIAL
-    assert run.records_rejected == 3
+    assert run.records_rejected == 4
 
 
 class TestFitFees:
